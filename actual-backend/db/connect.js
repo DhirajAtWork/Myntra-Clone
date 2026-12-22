@@ -22,6 +22,7 @@ async function connectDB() {
     cached.promise = mongoose
       .connect(uri, {
         bufferCommands: false,
+        serverSelectionTimeoutMS: 5000,
         dbName: process.env.MONGODB_DB || 'products',
       })
       .then((mongooseInstance) => mongooseInstance);
