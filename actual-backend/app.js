@@ -25,6 +25,10 @@ async function ensureSeeded() {
 
 const apiRouter = express.Router();
 
+apiRouter.get('/', (_req, res) => {
+  res.json({ status: 'ok', message: 'API working' });
+});
+
 apiRouter.get('/health', async (_req, res) => {
   try {
     await connectDB();
