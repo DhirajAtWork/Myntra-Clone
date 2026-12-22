@@ -1,0 +1,15 @@
+{
+  "name": "myntra-clone",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "node actual-backend/app.js",
+    "build": "cd myntra-react-clone && npm install && npm run build"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^5.1.0",
+    "mongoose": "^8.13.2"
+  }
+}

@@ -1,50 +1,74 @@
-import { Outlet } from "react-router-dom"
-import Footer from "../components/Footer"
-import Header from "../components/Header"
-import Loader from "../components/Loader"
-import { useDispatch, useSelector } from "react-redux"
-import { useEffect } from "react"
+import { Outlet } from "react-router-dom";
+import Footer from "../components/Footer";
+import Header from "../components/Header";
+import Loader from "../components/Loader";
+import { useDispatch, useSelector } from "react-redux";
+import { useEffect } from "react";
 import { itemsActions } from "../store/itemsSlice";
 import { fetchStatusActions } from "../store/fetchStatusSlice";
-// import FetchItems from "../components/FetchItems"
 
+const API_BASE = import.meta.env.VITE_API_URL || "";
 
 function App() {
+  const fetchStatus = useSelector((state) => state.fetchStatus);
+  const dispatch = useDispatch();
 
-    const fetchStatus = useSelector(state => state.fetchStatus);
-    const dispatch = useDispatch();
-    console.log(fetchStatus)
-    
-    useEffect(()=>{
+  useEffect(() => {
+    if (fetchStatus.fetchDone || fetchStatus.error) return;
 
-        if(fetchStatus.fetchDone) return ;
+    const controller = new AbortController();
+    const signal = controller.signal;
+    dispatch(fetchStatusActions.markFetchingStarted());
 
-        const controller = new AbortController();
-        const signal = controller.signal;
-        dispatch(fetchStatusActions.markFetchingStarted())
-        fetch('http://localhost:8080/items',{signal}).then(res => res.json()).then(({items})=>{
-
-          
-          dispatch(fetchStatusActions.markFetchDone())
-          dispatch(fetchStatusActions.markFetchingFinisihed())
-          dispatch(itemsActions.addInitialItems(items))
-
-        });
-
-        return () => {
-            controller.abort() 
+    fetch(`${API_BASE}/api/items`, { signal })
+      .then((res) => {
+        if (!res.ok) {
+          throw new Error(`Server responded with ${res.status}`);
         }
+        return res.json();
+      })
+      .then(({ items }) => {
+        dispatch(fetchStatusActions.markFetchDone());
+        dispatch(fetchStatusActions.markFetchingFinisihed());
+        dispatch(itemsActions.addInitialItems(items || []));
+      })
+      .catch((err) => {
+        if (err.name === "AbortError") return;
+        dispatch(
+          fetchStatusActions.markFetchError(
+            err.message || "Unable to connect to the server."
+          )
+        );
+      });
 
-    },[fetchStatus]); 
-
+    return () => {
+      controller.abort();
+    };
+  }, [fetchStatus.fetchDone, fetchStatus.error, dispatch]);
 
   return (
     <>
-    <Header />
-    {fetchStatus.currentlyFetching ?  <Loader /> : <Outlet />}
-    <Footer/>
-</>
-  )
+      <Header />
+      {fetchStatus.currentlyFetching ? (
+        <Loader />
+      ) : fetchStatus.error ? (
+        <main className="status-empty-state">
+          <h3>Could not load products</h3>
+          <p>{fetchStatus.error}</p>
+          <button
+            type="button"
+            className="btn btn-dark"
+            onClick={() => dispatch(fetchStatusActions.resetFetchStatus())}
+          >
+            Retry
+          </button>
+        </main>
+      ) : (
+        <Outlet />
+      )}
+      <Footer />
+    </>
+  );
 }
 
-export default App
+export default App;

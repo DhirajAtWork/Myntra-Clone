@@ -1,60 +1,113 @@
-import { useDispatch,useSelector } from "react-redux"
+import { useState } from "react";
+import { useDispatch, useSelector } from "react-redux";
+import { bagActions } from "../store/BagSlice";
 
-function BagSummary(){
+const API_BASE = import.meta.env.VITE_API_URL || "";
+
+function BagSummary({ onOrderPlaced }) {
   const CONVENIENCE_FEES = 99;
-  const bag = useSelector(store=>store.bag)
-  const items = useSelector(store=>store.items)
-   const finalItems = items.filter(item =>{
-    const itemIndex = bag.indexOf(item.id)
-    return itemIndex >= 0;
-  })
-  console.log(finalItems)
+  const bag = useSelector((store) => store.bag);
+  const items = useSelector((store) => store.items);
+  const dispatch = useDispatch();
+  const [placing, setPlacing] = useState(false);
+  const [orderError, setOrderError] = useState(null);
 
-    let totalMRP = 0;
+  const finalItems = items.filter((item) => bag.includes(item.id));
+
+  let totalMRP = 0;
   let totalDiscount = 0;
 
-finalItems.forEach(bagItem => {
+  finalItems.forEach((bagItem) => {
     totalMRP += bagItem.original_price;
-    totalDiscount += bagItem.original_price - bagItem.current_price + CONVENIENCE_FEES;
+    totalDiscount += bagItem.original_price - bagItem.current_price;
   });
 
-  let finalPayment = totalMRP - totalDiscount;
+  const convenienceFee = finalItems.length > 0 ? CONVENIENCE_FEES : 0;
+  const finalPayment = totalMRP - totalDiscount + convenienceFee;
 
-  console.log(totalMRP,totalDiscount)
+  const handlePlaceOrder = async () => {
+    if (finalItems.length === 0 || placing) return;
+    setPlacing(true);
+    setOrderError(null);
 
+    try {
+      const res = await fetch(`${API_BASE}/api/orders`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          items: finalItems.map((item) => ({
+            id: item.id,
+            item_name: item.item_name,
+            company: item.company,
+            current_price: item.current_price,
+            original_price: item.original_price,
+            image: item.image,
+          })),
+          totalMRP,
+          totalDiscount,
+          convenienceFee,
+          finalPayment,
+        }),
+      });
 
-    const bagSummary = {
-        totalItem:bag.length,
-        totalMRP,
-        totalDiscount,
-        finalPayment,
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.message || "Failed to place order.");
+      }
+
+      dispatch(bagActions.clearBag());
+      if (onOrderPlaced) {
+        onOrderPlaced(data.order?._id || "MYNTRA-ORDER");
+      }
+    } catch (err) {
+      setOrderError(err.message || "Could not place order. Please try again.");
+    } finally {
+      setPlacing(false);
     }
-        return <div className="bag-summary">
+  };
 
-        <div className="bag-details-container">
-    <div className="price-header">PRICE DETAILS {bagSummary.totalItem} Items </div>
-    <div className="price-item">
-      <span className="price-item-tag">Total MRP</span>
-      <span className="price-item-value">₹{bagSummary.totalMRP}</span>
+  return (
+    <div className="bag-summary">
+      <div className="bag-details-container">
+        <div className="price-header">
+          PRICE DETAILS ({finalItems.length}{" "}
+          {finalItems.length === 1 ? "Item" : "Items"})
+        </div>
+        <div className="price-item">
+          <span className="price-item-tag">Total MRP</span>
+          <span className="price-item-value">₹{totalMRP}</span>
+        </div>
+        <div className="price-item">
+          <span className="price-item-tag">Discount on MRP</span>
+          <span className="price-item-value priceDetail-base-discount">
+            -₹{totalDiscount}
+          </span>
+        </div>
+        <div className="price-item">
+          <span className="price-item-tag">Convenience Fee</span>
+          <span className="price-item-value">₹{convenienceFee}</span>
+        </div>
+        <hr />
+        <div className="price-footer">
+          <span className="price-item-tag">Total Amount</span>
+          <span className="price-item-value">₹{finalPayment}</span>
+        </div>
+      </div>
+
+      {orderError && <p className="order-error-msg">{orderError}</p>}
+
+      <button
+        type="button"
+        className="btn-place-order"
+        disabled={placing || finalItems.length === 0}
+        onClick={handlePlaceOrder}
+      >
+        <div className="css-xjhrni">
+          {placing ? "PLACING ORDER..." : "PLACE ORDER"}
+        </div>
+      </button>
     </div>
-    <div className="price-item">
-      <span className="price-item-tag">Discount on MRP</span>
-      <span className="price-item-value priceDetail-base-discount">-₹{bagSummary.totalDiscount}</span>
-    </div>
-    <div className="price-item">
-      <span className="price-item-tag">Convenience Fee</span>
-      <span className="price-item-value">₹{CONVENIENCE_FEES}</span>
-    </div>
-    <hr/>
-    <div className="price-footer">
-      <span className="price-item-tag">Total Amount</span>
-      <span className="price-item-value">₹{bagSummary.finalPayment}</span>
-    </div>
-  </div>
-  <button className="btn-place-order">
-    <div className="css-xjhrni">PLACE ORDER</div>
-  </button>
-          </div>
+  );
 }
 
 export default BagSummary;

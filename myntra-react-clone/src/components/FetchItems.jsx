@@ -1,37 +1,42 @@
-import { useDispatch, useSelector } from "react-redux"
-import { useEffect } from "react"
+import { useDispatch, useSelector } from "react-redux";
+import { useEffect } from "react";
 import { itemsActions } from "../store/itemsSlice";
 import { fetchStatusActions } from "../store/fetchStatusSlice";
 
-function FetchItems(){
-    const fetchStatus = useSelector(state => state.fetchStatus);
-    const dispatch = useDispatch();
-    console.log(fetchStatus)
-    
-    useEffect(()=>{
+const API_BASE = import.meta.env.VITE_API_URL || "";
 
-        if(fetchStatus.fetchDone) return ;
+function FetchItems() {
+  const fetchStatus = useSelector((state) => state.fetchStatus);
+  const dispatch = useDispatch();
 
-        const controller = new AbortController();
-        const signal = controller.signal;
-        dispatch(fetchStatusActions.markFetchingStarted())
-        fetch('http://localhost:8080/items',{signal}).then(res => res.json()).then(({items})=>{
+  useEffect(() => {
+    if (fetchStatus.fetchDone || fetchStatus.error) return;
 
-            dispatch(fetchStatusActions.markFetchDone())
-            dispatch(fetchStatusActions.markFetchingFinisihed())
-            dispatch(itemsActions.addInitialItems(items))
+    const controller = new AbortController();
+    const signal = controller.signal;
+    dispatch(fetchStatusActions.markFetchingStarted());
 
-        });
+    fetch(`${API_BASE}/api/items`, { signal })
+      .then((res) => {
+        if (!res.ok) throw new Error(`Server responded with ${res.status}`);
+        return res.json();
+      })
+      .then(({ items }) => {
+        dispatch(fetchStatusActions.markFetchDone());
+        dispatch(fetchStatusActions.markFetchingFinisihed());
+        dispatch(itemsActions.addInitialItems(items || []));
+      })
+      .catch((err) => {
+        if (err.name === "AbortError") return;
+        dispatch(fetchStatusActions.markFetchError(err.message));
+      });
 
-        return () => {
-            controller.abort() 
-        }
+    return () => {
+      controller.abort();
+    };
+  }, [fetchStatus.fetchDone, fetchStatus.error, dispatch]);
 
-    },[fetchStatus]);
-
-
-    return <>
-        </>
+  return null;
 }
 
-export default FetchItems
+export default FetchItems;
