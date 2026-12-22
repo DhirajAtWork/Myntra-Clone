@@ -7,7 +7,7 @@ import { useEffect } from "react";
 import { itemsActions } from "../store/itemsSlice";
 import { fetchStatusActions } from "../store/fetchStatusSlice";
 
-const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+const API_BASE = (import.meta.env.VITE_API_URL || "").trim().replace(/\/$/, "");
 
 function App() {
   const fetchStatus = useSelector((state) => state.fetchStatus);

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { bagActions } from "../store/BagSlice";
 
-const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+const API_BASE = (import.meta.env.VITE_API_URL || "").trim().replace(/\/$/, "");
 
 function BagSummary({ onOrderPlaced }) {
   const CONVENIENCE_FEES = 99;
